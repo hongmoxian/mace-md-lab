@@ -37,7 +37,7 @@ For exact-size replay, each change in the number of physical edges triggers a ne
 
 For padded replay, the runner reserves roughly 6.25% additional edge slots, rounded up to a multiple of eight, with a minimum capacity of eight. Unused slots belong to a separate graph containing one artificial atom. Each spare edge connects this atom to its own shifted image. The runner uses upstream MACE padding and returns graph 0 energy and the real atoms' forces. It overwrites the spare tail whenever the physical topology changes. Only exceeding capacity triggers recapture. Padded replay supports standard MACE or ScaleShiftMACE inputs without extended joint embeddings.
 
-Extra edges increase the cost of each warm step. Recaptures can cost more than those extra edges when coordination changes frequently. Use measurements from the same checkpoint, initial structure, timestep and trajectory length to choose the faster path. The shipped V100 data include both behaviors. [Moving 32-atom Cu](../benchmarks/raw/padded-32.json) · [Compressed Cu](../benchmarks/raw/padded-crossing.json) · [108-atom Cu](../benchmarks/raw/padded-108.json)
+Extra edges increase the cost of each warm step. Recaptures can cost more than those extra edges when coordination changes frequently. Use measurements from the same checkpoint, initial structure, timestep and trajectory length to choose the faster path. The shipped V100 data include both behaviors. Moving 32-atom Cu · Compressed Cu · 108-atom Cu
 
 ## Read the JSON
 
@@ -54,4 +54,4 @@ Each timing repeat starts from the same initial state. `setup_and_first_force_ms
 | `final_capacity_edges` | Available edge slots in the final recording, including any padding capacity. |
 | `speedup_*_vs` | Ratio of baseline median step time to candidate median step time. For matched requested observables, read the comparison to `ase_ef`. To isolate capture, read the comparison to the matched resident eager path. |
 
-Committee observations and operator profiling use separate entry points and timing units. [Committee and profiling examples](../README.md) · [Benchmark conditions and scripts](../benchmarks/README.md)
+Committee observations and operator profiling use separate entry points and timing units. [Committee and profiling examples](../README.md) · Benchmark conditions and scripts
