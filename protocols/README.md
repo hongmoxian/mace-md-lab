@@ -1,0 +1,27 @@
+# Benchmark protocols
+
+The benchmarks used a Tesla V100-SXM2 with 16 GB of device memory. Install the framework selected by each script and use its recorded checkpoint. For XL, use the matching compact export, spline and compiled model modules. Benchmark and analysis scripts read their paths from the command line.
+
+* [Benchmark input preparation](inputs.md)
+* [Model and executable preparation](acceptance.md)
+* [Adjoints](adjoints.md)
+* [Candidate replay](candidate-replay.md)
+* [Direct comparison](direct-comparison.md)
+* [DPA4 forward and reverse replay](dpa4-forward-replay.md)
+* [Dpa4 message reverse](dpa4-message-reverse.md)
+* [MACE interaction contractions](grouped-interactions.md)
+* [Liquid-copper production and diffusion](liquid-copper.md)
+* [Native affine geometry](native-affine-geometry.md)
+* [XL kernels at fixed driver and export](native-algorithms.md)
+* [Native r0](native-r0.md)
+* [Native r1](native-r1.md)
+* [Native radial storage](native-radial-storage.md)
+* [Official-calculator comparisons](periodic-official.md)
+* [Periodic transfer memory](periodic-transfer-memory.md)
+* [Portable radial filters](portable-radial-filters.md)
+* [Portable](portable.md)
+* [Prepared kernel profile](prepared-kernel-profile.md)
+* [Prepared xl](prepared-xl.md)
+* [Product tiles](product-tiles.md)
+* [SevenNet message derivatives](sevennet-message-reverse.md)
+* [Xl parity](xl-parity.md)
