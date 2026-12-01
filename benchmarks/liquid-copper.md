@@ -4,7 +4,7 @@ Use the full-precision MACE-MP-0 Small checkpoint and its 8,192-knot XL compact 
 
 ## Runtime and diffusion
 
-A continuous 1 ns trajectory (108 atoms, 1520 K, 500,000 steps) ran in **17.74 min** on one Tesla V100-SXM2 (16 GB), with coordinates and observables sampled every 50 fs. Session setup took 5.95 s and the separate 13 ps preparation took 14.17 s. The measured time across setup, preparation, production, writing the trajectory and six high-precision official checks was 18.16 min. The long-run self-diffusivity was 3.584 × 10⁻⁹ m²/s, compared with 4.50 ± 0.07 experimentally. Its 100 ps block estimates ranged from 3.35 to 3.87. [Uninterrupted run](raw/liquid-cu/continuous/report.json) · [Block estimates](raw/liquid-cu/continuous/blocks.json) · [Download full unwrapped trajectories and checksums](https://github.com/hongmoxian/mace-md-lab/tree/data/liquid-cu-v1).
+A continuous 1 ns trajectory (108 atoms, 1520 K, 500,000 steps) ran in **17.74 min** on one Tesla V100-SXM2 (16 GB), with coordinates and observables sampled every 50 fs. Session setup took 5.95 s and the separate 13 ps preparation took 14.17 s. The measured time across setup, preparation, production, writing the trajectory and six high-precision official checks was 18.16 min. The long-run self-diffusivity was 3.584 × 10⁻⁹ m²/s, compared with 4.50 ± 0.07 experimentally. Its 100 ps block estimates ranged from 3.35 to 3.87. [Uninterrupted run](raw/liquid-cu/continuous/report.json) · [Block estimates](raw/liquid-cu/continuous/blocks.json) · [Download full unwrapped trajectories and checksums](https://github.com/hongmoxian/mlip-md-accel/tree/data/liquid-cu-v1).
 
 | 1520 K, 108 atoms | Measured seconds / 10 ps | Speedup vs official |
 |---|---:|---:|

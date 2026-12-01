@@ -1,4 +1,4 @@
-# MACE MD Lab
+# mlip-md-accel
 
 Run conservative, fixed-cell molecular dynamics with MACE-MP-0 Small, SevenNet-0 or DPA4-Mini-OMat24. One interface accepts a local checkpoint and periodic ASE structure and returns energy, all forces and stress on each velocity-Verlet step. Each adapter runs directly on its model. An optional MACE comparison uses Symmetrix-XL.
 
