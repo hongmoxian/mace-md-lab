@@ -1,5 +1,5 @@
-# Data for Reordering Message Contractions for Faster Conservative Molecular Dynamics
-This dataset contains single-GPU timings, energy, force and stress comparisons at shared configurations, and liquid-copper trajectories. The source code for the MD driver and model operators is available from the [software repository](https://github.com/hongmoxian/mace-md-lab).
+# Data for Message Kernels and Neighbor List Reuse for Faster Conservative Molecular Dynamics
+This dataset contains single-GPU timings, energy, force and stress comparisons at shared configurations, and liquid-copper trajectories. The source code for the MD driver and model operators is available from the [software repository](https://github.com/hongmoxian/mlip-md-accel).
 
 ## Reproduce the reported values
 Run the following commands from the dataset root using Python 3.10 or later. These steps read the archived measurements.

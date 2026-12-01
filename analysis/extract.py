@@ -1,4 +1,4 @@
-"""Extract numerical inputs from an existing mace-md-lab/benchmarks/raw directory."""
+"""Extract numerical inputs from an existing mlip-md-accel/benchmarks/raw directory."""
 import argparse
 import json
 from pathlib import Path
