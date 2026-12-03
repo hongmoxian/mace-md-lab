@@ -59,26 +59,19 @@ def _mace(atoms, calc, stack):
     return evaluate
 
 
-def _sevennet(atoms, calc, stack):
-    from sevenn.nn.convolution import IrrepsConvolution
-    from .sevennet_graph import SevenReplay
-    from .sevennet_reverse import EdgeAdjoint, use_adjoint
-
-    blocks = [
-        (m, EdgeAdjoint(m))
-        for m in calc.model.modules()
-        if isinstance(m, IrrepsConvolution)
-    ]
-    if len(blocks) != 5:
-        raise ValueError("expected five SevenNet-0 convolutions")
-    stack.enter_context(use_adjoint(blocks))
-    return SevenReplay(atoms, calc, stack)
+def _sevennet(atoms, calc, stack, *, variable_cell=False):
+    from .sevennet_selected import seven
+    return seven(atoms, calc, stack, variable_cell=variable_cell)
 
 
 def _dpa4(atoms, calc, stack):
     from deepmd.pt.model.descriptor.sezm_nn.so2 import SO2Convolution
     from .dpa4_graph import replay_energy_core
     from .dpa4_reverse import use_adjoint
+
+    from collections import Counter
+    from .dpa4_radial import install
+    install(calc, "24J", stack, Counter())
 
     modules = list(calc.dp.deep_eval.dp.named_modules())
     blocks = [(n, m) for n, m in modules if isinstance(m, SO2Convolution)]
@@ -92,9 +85,7 @@ def _dpa4(atoms, calc, stack):
     return deep_eval(atoms, calc)
 
 
-@contextmanager
-def periodic_evaluator(framework, checkpoint, atoms):
-    """Yield evaluate(positions) -> energy [eV], forces [eV/Å], ASE Voigt stress [eV/Å³]."""
+def _checked_calculator(framework, checkpoint, atoms):
     if (
         not len(atoms)
         or not np.all(atoms.pbc)
@@ -102,7 +93,7 @@ def periodic_evaluator(framework, checkpoint, atoms):
         or atoms.constraints
     ):
         raise ValueError(
-            "requires an unconstrained, fully periodic structure with a fixed cell"
+            "requires an unconstrained, fully periodic structure with a full-rank cell"
         )
     from .qualified_models import CHECKPOINTS
 
@@ -114,7 +105,13 @@ def periodic_evaluator(framework, checkpoint, atoms):
             digest.update(chunk)
     if digest.hexdigest() != CHECKPOINTS[framework]:
         raise ValueError(f"unqualified {framework} checkpoint")
-    calc = official_calculator(framework, checkpoint)
+    return official_calculator(framework, checkpoint)
+
+
+@contextmanager
+def periodic_evaluator(framework, checkpoint, atoms):
+    """Yield evaluate(positions) -> energy [eV], forces [eV/Å], ASE Voigt stress [eV/Å³]."""
+    calc = _checked_calculator(framework, checkpoint, atoms)
     adapters = {"mace": _mace, "sevennet": _sevennet, "dpa4": _dpa4}
     with ExitStack() as stack:
         yield adapters[framework](atoms, calc, stack)
@@ -127,3 +124,19 @@ def periodic_md(framework, checkpoint, atoms, dt_fs=0.5):
         raise ValueError("dt_fs must be finite and positive")
     with periodic_evaluator(framework, checkpoint, atoms) as evaluate:
         yield ArrayVerlet(atoms, evaluate, dt_fs)
+
+
+@contextmanager
+def variable_cell_calculator(framework, checkpoint, atoms):
+    """Prepare the optimized evaluator for an ASE barostat and a changing cell."""
+    from .moving_calculator import MovingCalculator
+
+    calc = _checked_calculator(framework, checkpoint, atoms)
+    with ExitStack() as stack:
+        if framework == "mace":
+            from .moving_mace import setup
+            yield setup(atoms, calc, stack)
+        else:
+            evaluate = (_sevennet(atoms, calc, stack, variable_cell=True)
+                        if framework == "sevennet" else _dpa4(atoms, calc, stack))
+            yield MovingCalculator(atoms, evaluate)

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mlip-md-accel"
-version = "0.2.0"
+version = "0.3.0"
 description = "Conservative periodic molecular dynamics with model-specific energy and force kernels."
 readme = "README.md"
 requires-python = ">=3.10"

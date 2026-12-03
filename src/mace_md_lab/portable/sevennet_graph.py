@@ -10,12 +10,21 @@ from sevenn.train.dataload import unlabeled_atoms_to_graph
 
 
 class SevenReplay:
-    def __init__(self, atoms, calculator, stack):
+    def __init__(self, atoms, calculator, stack, *, variable_cell=False):
         self.atoms = atoms.copy()
         self.model = calculator.model
         self.cutoff = float(calculator.cutoff)
         self.volume = atoms.get_volume()
         self.skin = 1.0
+        self.moving = None
+        if variable_cell:
+            from .moving_neighbors import MovingNeighbors
+
+            def build(frame, radius):
+                graph = unlabeled_atoms_to_graph(frame, radius, with_shift=True)
+                return graph[K.EDGE_IDX], graph[K.CELL_SHIFT]
+
+            self.moving = MovingNeighbors(atoms, self.cutoff, self.skin, build)
         self.reference = None
         self.capacity = 0
         self.captures = 0
@@ -86,10 +95,10 @@ class SevenReplay:
         return (
             energy.detach(),
             forces.detach(),
-            (torch.cat((diag, shear)) / self.volume).detach(),
+            (torch.cat((diag, shear)) / (self.vol if self.moving is not None else self.volume)).detach(),
         )
 
-    def __call__(self, positions):
+    def _fixed_edges(self, positions):
         if (
             self.reference is None
             or 2 * np.linalg.norm(positions - self.reference, axis=1).max()
@@ -103,22 +112,33 @@ class SevenReplay:
             self.shift = graph[K.CELL_SHIFT] @ self.atoms.cell.array
             self.reference = positions.copy()
         vec = positions[self.ij[1]] - positions[self.ij[0]] + self.shift
+        return self.ij, vec, self.volume
+
+    def __call__(self, positions, cell=None):
+        if self.moving is None:
+            if cell is not None:
+                raise ValueError("use the variable-cell constructor to pass a cell")
+            index, vec, volume = self._fixed_edges(positions)
+        else:
+            index, vec, volume = self.moving.edges(positions, cell)
         active = np.einsum("ij,ij->i", vec, vec) < self.cutoff**2
         n = int(active.sum())
-        if n > self.capacity or self.graph is None:
+        if n > self.capacity or not self.capacity:
             self.graph = None
             self.capacity = 64 * ((n + max(64, n // 50) + 63) // 64)
             self.index = torch.zeros(
-                (2, self.capacity), device="cuda", dtype=torch.long
+                (2, self.capacity), device=self.numbers.device, dtype=torch.long
             )
             self.vec = torch.empty(
-                (self.capacity, 3), device="cuda", dtype=torch.float32
+                (self.capacity, 3), device=self.numbers.device, dtype=torch.float32
             )
             self.valid = self.vec.new_empty(self.capacity)
             self.vol = self.vec.new_tensor(self.volume)
             self.num_atoms = self.numbers.new_tensor([len(self.atoms)])
+        if self.moving is not None:
+            self.vol.fill_(volume)
         ij = np.zeros((2, self.capacity), dtype=np.int64)
-        ij[:, :n] = self.ij[:, active]
+        ij[:, :n] = index[:, active]
         vecs = np.zeros((self.capacity, 3), dtype=np.float32)
         vecs[:n] = vec[active]
         vecs[n:, 0] = 1.0
@@ -126,6 +146,10 @@ class SevenReplay:
         self.vec.copy_(torch.from_numpy(vecs))
         self.valid[:n].fill_(1.0)
         self.valid[n:].zero_()
+        if not self.numbers.is_cuda:
+            with torch.enable_grad():
+                energy, forces, stress = self.compute()
+            return energy.item(), forces.numpy(), stress.numpy()
         if self.graph is None:
             stream = torch.cuda.Stream()
             stream.wait_stream(torch.cuda.current_stream())
