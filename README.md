@@ -1,30 +1,30 @@
-# Data for Message Kernels and Neighbor List Reuse for Faster Conservative Molecular Dynamics
-This dataset contains single-GPU timings, energy, force and stress comparisons at shared configurations, and liquid-copper trajectories. The source code for the MD driver and model operators is available from the [software repository](https://github.com/hongmoxian/mlip-md-accel).
+# Research data for Message Kernels and Neighbor List Reuse for Faster Conservative Molecular Dynamics
 
-## Reproduce the reported values
-Run the following commands from the dataset root using Python 3.10 or later. These steps read the archived measurements.
+This branch contains the benchmark inputs and measurements used in the article and Supporting Information. The [software release](https://github.com/hongmoxian/mlip-md-accel/tree/paper-md-v1) provides the optimized MD implementations. The [liquid Cu trajectory archive](https://github.com/hongmoxian/mlip-md-accel/tree/21d7d87b7d253cbd9a2828af800115a7161b72a6) provides the unwrapped coordinates and original metadata for the continuous trajectory and twelve replicas.
+
+## Recalculate the results
+
+From a checkout of this data branch, run the first command with Python 3.10 or later to generate the timing and numerical-validation tables as CSV files. To also calculate the diffusion coefficients from coordinates, download both tar.gz files from the trajectory archive into one directory and use the second command. Specify the directory containing the archives themselves. The final command draws the numerical figures. The coordinate analysis requires NumPy and plotting requires Matplotlib.
 
 ```bash
-python analysis/extract.py benchmarks/raw
-python analysis/paired_windows.py
+python analysis/reproduce.py --out results
+python analysis/reproduce.py --out results --trajectories ../liquid-cu
+python analysis/plot.py results
 ```
 
-`data/measurements.json` contains the numerical inputs for the performance, accuracy and diffusion results. `data/paired_windows.csv` gives each upstream and modified window, its paired time saving, and the two counts of timed neighbor-list rebuilds. Negative savings represent slower modified windows. A step time is in milliseconds per complete MD step.
-
-| Scientific comparison | Files under benchmarks/raw/ |
+| Article or SI item | Measurement or implementation |
 |---|---|
-| Selected MACE kernels at fixed XL driver and export | native-yonly-au109.json, native-yonly-cu108.json and the separate repeat windows |
-| Official MACE/ASE, independent MACE, XL/ASE and the combined XL implementation | official/mace-au-confirm.json, official/mace-cu-confirm.json |
-| Independent MACE grouping and radial derivatives | grouped-md-interface.json, packed-timing.json |
-| Second-interaction GPU work distribution | xl-r1-schedules-qualified.json |
-| Transfer to SevenNet and DPA4 | seven-reverse-md-*.json, dpa-front-confirm-*.json |
-| Single-molecule and replicated-molecule controls | grouped-painn-*.json, grouped-schnet-*.json, radial-gaussian-*.json |
-| Cu production, time-window comparison and diffusion | liquid-cu/continuous/report.json, liquid-cu/matched-10ps.json, liquid-cu/msd.csv, liquid-cu/report.json |
+| Table 1, Figure 3, Tables S1/S4/S7, Figure S3 | `benchmarks/nve` and `benchmarks/npt`. The 16-step MACE NVE windows supply Table 1A. Figure 3 also uses the 8-step windows. Table 1B uses fully flexible MTK. |
+| Figure 2 and Section S2 | `controls/mace-kernels.csv` gives individual windows for the six plotted series and the additional folded-map result quoted in the text. `controls/mace-operation-count.json` supplies the dimensions and edge count. |
+| Table S2 | `controls/first-layer-holdouts.csv` gives six paired windows for each of four Au/water configurations. The code release's interface generator uses seeds 211, 307, 401 and 503, in table order. |
+| Table S3A and the same-thread comparison in Section S2.3 | `controls/xl-ase-*.json` and `controls/angular-reuse.csv`. Table S3B uses the 16-step MACE NVE records from Table 1A. |
+| Section S3, Section S6 | `controls/mace-derivatives.json` gives finite differences and `controls/neighbor-buffer.csv` gives paired buffer timings and rebuild counts. |
+| Figure 4b | `liquid/ten-ps.json` gives measured elapsed seconds for 5,000 steps from the same equilibrated state. |
+| Figure 4a, Table S6 and Section S5 | The two trajectory archives supply coordinates, elapsed production times, checks on 78 frames and the separate NVE energy-span record. The experimental series in `liquid/experiment.csv` is from [Meyer, Phys. Rev. B 81, 012102](https://doi.org/10.1103/PhysRevB.81.012102). Diffusion coefficients are in units of 10⁻⁹ m²/s. |
+| Figures 1/S2, Table S5, Figure S1 | The message diagrams and Table S5 describe the software operations. The two benchmark structures underlying Figure S1 are in `inputs/`. |
 
-Read route names and precisions from the individual records. In the fixed-driver XL comparison, both routes return energy, forces and stress to the host at each step. Hardware, package versions, window lengths and integration settings are recorded for each applicable experiment. The Cu common-frame records identify the source model for the recalculated energy, forces and stress.
+Complete-step speedup is the ratio of the official median step time to the optimized median. Each sample is the average over one window on a Tesla V100. MACE used FP64 and the other models used FP32 network operations. The timing records retain the measured windows for the reported comparisons. A source-record digest identifies each parent record when fields have been selected. The reconstruction reads `O` and `124` for SevenNet and `O` and `24J` for DPA4.
 
-## Trajectories
-`trajectories/liquid-cu-continuous-1ns.tar.gz` contains the 108-atom, 1520 K, fixed-density NVT production trajectory. `trajectories/liquid-cu-independent-replicas.tar.gz` contains the twelve independent temperature and size controls. Each trajectory supplies unwrapped coordinates and the measured run metadata. The 2 ps NVE check is a separate calculation. The four implementation timings use the matched 10 ps window.
+### Initial states
 
-## Simulation and analysis commands
-Install the matching software package before running a GPU calculation. The source directory of this dataset contains `examples/`, `scripts/` and `protocols/`. Start with [input preparation](protocols/inputs.md), then choose the protocol in [the protocol index](protocols/README.md). The liquid-copper protocol includes the trajectory generation and the NumPy analysis of self-diffusion with a 3–15 ps lag window.
+`inputs/au-water.extxyz` is the 192-atom interface for Table 1 in both ensembles. `inputs/cu.extxyz` is the original eight-frame Cu file. Fixed-cell runs start at the last frame, and fully flexible runs at the first. The archived NPT Cu job hash identifies the original single-frame export of that first frame. Both representations have identical species, lattice, positions and momenta. `inputs/au-water-kernels.extxyz` is the separate Au/water configuration for Figure 2. Positions are in Å and momenta use ASE units.

@@ -1,0 +1,41 @@
+panel,variant_key,display,plotted,window,steps,warmup,buffer_A,ms_per_step
+2a,base_efs,Baseline,yes,1,48,5,0.12,22.305073604608577
+2a,base_efs,Baseline,yes,2,48,5,0.12,22.31781541680296
+2a,base_efs,Baseline,yes,3,48,5,0.12,22.302450270217378
+2a,base_efs,Baseline,yes,4,48,5,0.12,22.280263248831034
+2a,base_efs,Baseline,yes,5,48,5,0.12,22.28740581146364
+2a,base_efs,Baseline,yes,6,48,5,0.12,22.27326764599032
+2a,first_efs,First only,yes,1,48,5,0.12,18.652858105876174
+2a,first_efs,First only,yes,2,48,5,0.12,18.599975395773072
+2a,first_efs,First only,yes,3,48,5,0.12,18.590747541262925
+2a,first_efs,First only,yes,4,48,5,0.12,18.59193493874045
+2a,first_efs,First only,yes,5,48,5,0.12,18.595770042641863
+2a,first_efs,First only,yes,6,48,5,0.12,18.603244228870608
+2a,second_efs,Second only,yes,1,48,5,0.12,18.51644279183044
+2a,second_efs,Second only,yes,2,48,5,0.12,18.564043813967146
+2a,second_efs,Second only,yes,3,48,5,0.12,18.502306583589718
+2a,second_efs,Second only,yes,4,48,5,0.12,18.51271495979745
+2a,second_efs,Second only,yes,5,48,5,0.12,18.5111258130443
+2a,second_efs,Second only,yes,6,48,5,0.12,18.506104376380488
+2a,both_efs,Both,yes,1,48,5,0.12,15.61693974993735
+2a,both_efs,Both,yes,2,48,5,0.12,15.585599292535335
+2a,both_efs,Both,yes,3,48,5,0.12,15.541872540779877
+2a,both_efs,Both,yes,4,48,5,0.12,15.578676126703309
+2a,both_efs,Both,yes,5,48,5,0.12,15.560984167677816
+2a,both_efs,Both,yes,6,48,5,0.12,15.57359360352469
+2a,bothfolded_efs,"Both, receiver map folded",no,1,48,5,0.12,14.289565061820516
+2a,bothfolded_efs,"Both, receiver map folded",no,2,48,5,0.12,14.226905334605059
+2a,bothfolded_efs,"Both, receiver map folded",no,3,48,5,0.12,14.216143812518567
+2a,bothfolded_efs,"Both, receiver map folded",no,4,48,5,0.12,14.213047812518198
+2a,bothfolded_efs,"Both, receiver map folded",no,5,48,5,0.12,14.210871064278763
+2a,bothfolded_efs,"Both, receiver map folded",no,6,48,5,0.12,14.212107979498493
+2b,sched_edgeefs_skin0.15,"Separate networks, reverse pass",yes,1,32,5,0.15,5.642477437504567
+2b,sched_edgeefs_skin0.15,"Separate networks, reverse pass",yes,2,32,5,0.15,5.44013228136464
+2b,sched_edgeefs_skin0.15,"Separate networks, reverse pass",yes,3,32,5,0.15,5.419197343144333
+2b,sched_edgeefs_skin0.15,"Separate networks, reverse pass",yes,4,32,5,0.15,5.420717625383986
+2b,sched_edgeefs_skin0.15,"Separate networks, reverse pass",yes,5,32,5,0.15,5.420711939223111
+2b,schedtangent_edgeefs_skin0.15,"Joint networks, forward slopes",yes,1,32,5,0.15,4.511745595664252
+2b,schedtangent_edgeefs_skin0.15,"Joint networks, forward slopes",yes,2,32,5,0.15,4.508121593971737
+2b,schedtangent_edgeefs_skin0.15,"Joint networks, forward slopes",yes,3,32,5,0.15,4.522742314293282
+2b,schedtangent_edgeefs_skin0.15,"Joint networks, forward slopes",yes,4,32,5,0.15,4.515068154432811
+2b,schedtangent_edgeefs_skin0.15,"Joint networks, forward slopes",yes,5,32,5,0.15,4.522032126260456

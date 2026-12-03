@@ -1,0 +1,51 @@
+{
+  "framework": "mace",
+  "model_sha256": "2ddb079cee0e131eaaf6912ba581b394551ead283e95c99cfe78c605d10b5736",
+  "package_version": "0.3.16",
+  "ase": "3.29.0",
+  "gpu": "Tesla V100-SXM2-16GB",
+  "torch": "2.13.0+cu126",
+  "atoms": 108,
+  "fixture_sha256": "caf53b8fdc45601d1d781b1f91467a58bae78db87be195d4de6bae55124cd7f9",
+  "dt_fs": 0.5,
+  "steps": 16,
+  "warmup": 3,
+  "repeats": 4,
+  "common_frames": 8,
+  "xl_version": "0.2.0",
+  "xl_compact_sha256": "80c2ee186373a08e538018a44127782d3f960a3d3520841a391abe4fc89c3a42",
+  "trials": [
+    {
+      "xl_plus": 1.7042145627783611,
+      "xl": 3.0540650623152032,
+      "independent": 3.311124317406211,
+      "official": 27.737056312616915
+    },
+    {
+      "xl": 2.9619654378620908,
+      "independent": 3.292385059467051,
+      "official": 27.77090499876067,
+      "xl_plus": 1.638394249312114
+    },
+    {
+      "independent": 3.2888526839087717,
+      "official": 27.704234562406782,
+      "xl_plus": 1.6395104976254515,
+      "xl": 2.9643852467415854
+    },
+    {
+      "official": 27.712820316082798,
+      "xl_plus": 1.637753375689499,
+      "xl": 2.962920130812563,
+      "independent": 3.2911878151935525
+    }
+  ],
+  "max_abs_efs": {
+    "independent": [
+      5.26327952414889e-16,
+      2.220446049250313e-15,
+      7.28583859910259e-17
+    ]
+  },
+  "source_record_sha256": "439d2640b47078cbe79aa2d0373d5267ab83a06db03cad037c25c1e8d8bef16e"
+}
