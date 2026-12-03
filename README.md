@@ -2,6 +2,18 @@
 
 GPU message kernels and MD drivers for pretrained MACE-MP-0 Small, SevenNet-0 and DPA4-Mini-OMat24. The input is a fully periodic ASE structure with positions, cell and momenta. The command writes the last structure with momenta, energy (eV), forces (eV/Å) and ASE-ordered stress (eV/Å³).
 
+## Reproduce the paper
+
+The [paper-v1.0 release](https://github.com/hongmoxian/mlip-md-accel/releases/tag/paper-v1.0) contains the code, benchmark measurements and all 13 liquid Cu trajectories for *Message Kernels and Neighbor List Reuse for Faster Conservative Molecular Dynamics* by Zhihong Wu and Jin-Cheng Liu. Download **Source code (zip)** on the release page and extract it. Run the commands below from the extracted directory with Python 3.10 or later. Both analyses run on a CPU using the archived measurements and coordinates.
+
+| Result | Command | Output |
+|---|---|---|
+| Table 1, complete-step timings and speedups | `python paper/analysis/reproduce.py --out results` | `results/Table-1.csv` |
+| Table S6, liquid Cu diffusion coefficients from coordinates | `python paper/analysis/reproduce.py --out results --trajectories paper/trajectories` | `results/Table-S6.csv` |
+| Figures 2–4 and S3 | After generating Table S6, run `python paper/analysis/plot.py results` | PDFs in `results/` |
+
+Table 1 uses only the Python standard library. For diffusion analysis and figure generation, install the additional dependencies with `python -m pip install numpy matplotlib`. The [benchmark guide](paper/README.md) maps each result to its input files, and the [trajectory guide](paper/trajectories/README.md) describes the liquid Cu runs.
+
 ## Install and run
 
 Use a Linux CUDA environment and the [upstream checkpoint](docs/checkpoints.md) for your chosen model. The V100 benchmarks used ASE 3.29.0 and one CPU thread. MACE and SevenNet used PyTorch 2.13.0, and DPA4 used PyTorch 2.12.0 with the DeePMD PyTorch CUDA backend. Use a separate environment for each framework to preserve the compatible e3nn and CUDA dependencies.
@@ -33,9 +45,5 @@ Select `mace` or `dpa4` with its own checkpoint to use the same commands. NVE us
 conservative-md --framework mace --ensemble nve --model compact.json --xl-artifacts xl-kernels \
   --structure initial.extxyz --steps 8 --output xl.extxyz
 ```
-
-## Reproduce the paper
-
-The [benchmark data and figure/table index](https://github.com/hongmoxian/mlip-md-accel/tree/paper-data-v1) contain the input structures, measured timing windows and matched-geometry comparisons. Use `--frame -1` for the benchmark Cu NVE input and `--frame 0` for Cu NPT. The [liquid Cu archive](https://github.com/hongmoxian/mlip-md-accel/tree/21d7d87b7d253cbd9a2828af800115a7161b72a6) contains the coordinates for the continuous trajectory and twelve replicas. The production protocol, including thermalization, thermostat and sampling commands, is recorded in the [original liquid Cu workflow](https://github.com/hongmoxian/mlip-md-accel/blob/9eb54cb7b78b6d7efdf34bf3108709e4557ef1c3/protocols/liquid-copper.md).
 
 The array driver and numerical checks support single-frame, fully periodic, unconstrained simulations with the published checkpoints. ASE stress components are ordered xx, yy, zz, yz, xz, xy and are positive in tension. Run `python -m pytest tests` in an installed model environment.

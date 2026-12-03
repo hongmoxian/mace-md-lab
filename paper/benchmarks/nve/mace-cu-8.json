@@ -1,0 +1,41 @@
+{
+  "framework": "mace",
+  "model_sha256": "2ddb079cee0e131eaaf6912ba581b394551ead283e95c99cfe78c605d10b5736",
+  "package_version": "0.3.16",
+  "ase": "3.29.0",
+  "gpu": "Tesla V100-SXM2-16GB",
+  "torch": "2.13.0+cu126",
+  "atoms": 108,
+  "fixture_sha256": "caf53b8fdc45601d1d781b1f91467a58bae78db87be195d4de6bae55124cd7f9",
+  "dt_fs": 0.5,
+  "steps": 8,
+  "warmup": 3,
+  "repeats": 4,
+  "common_frames": 8,
+  "trials": [
+    {
+      "official": 28.470110497437418,
+      "independent": 3.3002624986693263
+    },
+    {
+      "independent": 3.3022966235876083,
+      "official": 28.378735252772458
+    },
+    {
+      "official": 28.388383638230152,
+      "independent": 3.3010373736033216
+    },
+    {
+      "official": 28.441014626878314,
+      "independent": 3.304452999145724
+    }
+  ],
+  "max_abs_efs": {
+    "independent": [
+      5.26327952414889e-16,
+      1.9984014443252818e-15,
+      8.326672684688674e-17
+    ]
+  },
+  "source_record_sha256": "4887412202c68740d6d85b1c078cf317272707d352710a4ba185a218238f907f"
+}

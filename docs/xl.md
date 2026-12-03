@@ -19,4 +19,4 @@ conservative-md --framework mace --model compact.json --xl-artifacts xl-kernels 
   --structure initial.extxyz --ensemble nve --dt-fs 0.5 --steps 8 --output xl.extxyz
 ```
 
-The driver uses the Kokkos neighbor builder, XL's compact radial representation, and the adapted message kernels. Both compiled kernel families must match the compact export. The benchmark uses the upstream M0 operator explicitly for pure Cu. Table S3A times the kernels with the ASE integrator; Table S3B times the combined fixed-cell driver. The [benchmark dataset](https://github.com/hongmoxian/mlip-md-accel/tree/paper-data-v1) identifies the measurements used for each comparison.
+The driver uses the Kokkos neighbor builder, XL's compact radial representation, and the adapted message kernels. Both compiled kernel families must match the compact export. The benchmark uses the upstream M0 operator explicitly for pure Cu. Table S3A times the kernels with the ASE integrator; Table S3B times the combined fixed-cell driver. The [benchmark guide](../paper/README.md) identifies the measurements used for each comparison.

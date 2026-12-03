@@ -12,7 +12,7 @@ dependencies = ["ase>=3.23", "numpy>=1.24", "torch>=2.2"]
 
 [project.urls]
 Repository = "https://github.com/hongmoxian/mlip-md-accel"
-"Benchmark data" = "https://github.com/hongmoxian/mlip-md-accel/tree/data/reproducibility-v1"
+"Benchmark data" = "https://github.com/hongmoxian/mlip-md-accel/tree/paper-v1.0/paper"
 
 [project.optional-dependencies]
 mace = ["mace-torch==0.3.16"]

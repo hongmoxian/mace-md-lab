@@ -1,0 +1,19 @@
+{
+  "seed": 17,
+  "structure_sha256": "674186cd63ac40385917aa952cf204c88d263fac13d2af3f5257c01e1d3a24a5",
+  "atoms": 192,
+  "directed_edges": 13306,
+  "elements": [
+    "Au",
+    "O",
+    "H"
+  ],
+  "radial_features": 64,
+  "channels": 128,
+  "angular_widths": [
+    1,
+    3,
+    5,
+    7
+  ]
+}
