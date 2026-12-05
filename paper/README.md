@@ -2,6 +2,8 @@
 
 The [software and MD drivers](../README.md), benchmark measurements and [liquid Cu trajectories](trajectories/) are included in this release. The two trajectory archives contain unwrapped coordinates and simulation records for the continuous trajectory and twelve replicas.
 
+The [native LAMMPS benchmarks](benchmarks/lammps/) extend the paper measurements with matched XL comparisons on V100 and RTX 5090. The timing windows, numerical comparisons and input structures are provided together.
+
 ## Recalculate the results
 
 Run these commands from the top-level directory of the extracted release. The first uses Python 3.10 or later to generate the timing and numerical-validation tables. The second also calculates diffusion coefficients from the archived coordinates and requires NumPy. The third draws the figures and requires Matplotlib.

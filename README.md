@@ -14,6 +14,10 @@ The [paper-v1.0 release](https://github.com/hongmoxian/mlip-md-accel/releases/ta
 
 Table 1 uses only the Python standard library. For diffusion analysis and figure generation, install the additional dependencies with `python -m pip install numpy matplotlib`. The [benchmark guide](paper/README.md) maps each result to its input files, and the [trajectory guide](paper/trajectories/README.md) describes the liquid Cu runs.
 
+## Native LAMMPS
+
+[Build the native pair style and run the Cu example](lammps/README.md). [Compare the V100 and RTX 5090 measurements](paper/benchmarks/lammps/README.md) or recalculate the speedups with `python paper/benchmarks/lammps/summarize.py`.
+
 ## Install and run
 
 Use a Linux CUDA environment and the [upstream checkpoint](docs/checkpoints.md) for your chosen model. The V100 benchmarks used ASE 3.29.0 and one CPU thread. MACE and SevenNet used PyTorch 2.13.0, and DPA4 used PyTorch 2.12.0 with the DeePMD PyTorch CUDA backend. Use a separate environment for each framework to preserve the compatible e3nn and CUDA dependencies.
