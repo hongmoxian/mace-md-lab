@@ -192,7 +192,7 @@ def digest(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def build(compact, directory, variant):
+def build(compact, directory, variant, *, arch=70):
     from symmetrix.mace_jit_codegen import render_jit_r1_cuda_module
     if version("symmetrix-xl") != "0.2.0":
         raise ValueError("Requires Symmetrix-XL 0.2.0")
@@ -201,7 +201,7 @@ def build(compact, directory, variant):
     if (c["structure_fingerprint"] != CONTRACT or c["fingerprint"] != SCALAR_PROGRAM
             or variant not in (*WARPS, "upstream")):
         raise ValueError("Unsupported scalar source, coupling layout, or R1 variant")
-    source = render_jit_r1_cuda_module(c, 70, precision="float64")
+    source = render_jit_r1_cuda_module(c, arch, precision="float64")
     if variant in WARPS:
         begin = source.index('extern "C" __global__ __launch_bounds__(reverse_threads_per_block)\nvoid symmetrix_factorized_reverse_fused_v2(')
         end = source.index('extern "C" __global__', begin + 15)
@@ -230,7 +230,7 @@ def build(compact, directory, variant):
     out = directory / f"r1-{variant}.cu"
     out.write_text(source)
     cubin = out.with_suffix(".cubin")
-    subprocess.run(["nvcc", "-O3", "-std=c++17", "-arch=sm_70", "-cubin", str(out), "-o", str(cubin)],
+    subprocess.run(["nvcc", "-O3", "-std=c++17", f"-arch=sm_{arch}", "-cubin", str(out), "-o", str(cubin)],
                    check=True, timeout=90)
     metadata = dict(variant=variant, compact_sha256=digest(compact), structure=CONTRACT,
                     source_sha256=digest(out), cubin_sha256=digest(cubin))

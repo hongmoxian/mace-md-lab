@@ -357,7 +357,7 @@ def endpoint_spline(source):
     return source
 
 
-def build(compact, directory, variant):
+def build(compact, directory, variant, *, arch=70):
     from symmetrix.mace_jit_operator_codegen import render_jit_r0_device_module
 
     if version("symmetrix-xl") != "0.2.0":
@@ -365,7 +365,7 @@ def build(compact, directory, variant):
     payload = Path(compact).read_bytes()
     contract = json.loads(payload)["execution_contracts"]["R0"]
     source, meta = render_jit_r0_device_module(
-        contract, precision="float64", target="sm_70", schedule="receiver-edge16"
+        contract, precision="float64", target=f"sm_{arch}", schedule="receiver-edge16"
     )
     for expected in ("constexpr int channel_count = 128;", "constexpr int r0_l_max = 3;",
                      "symmetrix_operator_r0_edge_weight_mode_v1 = 0;"):
@@ -394,12 +394,12 @@ def build(compact, directory, variant):
     if VARIANTS[variant] > 1:
         obj = code.with_suffix(".o")
         # The CUDA runtime headers declare std::size_t for relocatable code.
-        subprocess.run(["nvcc","-std=c++17","-arch=sm_70","-dc","-O3",str(code),
+        subprocess.run(["nvcc","-std=c++17",f"-arch=sm_{arch}","-dc","-O3",str(code),
                         "-o",str(obj)], timeout=90, check=True)
-        subprocess.run(["nvcc","-arch=sm_70","-dlink","-cubin",str(obj),"-lcudadevrt",
+        subprocess.run(["nvcc",f"-arch=sm_{arch}","-dlink","-cubin",str(obj),"-lcudadevrt",
                         "-o",str(cubin)], timeout=90, check=True)
     else:
-        subprocess.run(["nvcc","-std=c++17","-arch=sm_70","-cubin","-O3",str(code),
+        subprocess.run(["nvcc","-std=c++17",f"-arch=sm_{arch}","-cubin","-O3",str(code),
                         "-o",str(cubin)], timeout=90, check=True)
     data = dict(source_sha256=hashlib.sha256(source.encode()).hexdigest(),
                 cubin_sha256=hashlib.sha256(cubin.read_bytes()).hexdigest(),

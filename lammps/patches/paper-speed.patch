@@ -1,0 +1,119 @@
+diff --git a/pair_symmetrix/pair_symmetrix_mace_kokkos.cpp b/pair_symmetrix/pair_symmetrix_mace_kokkos.cpp
+index 6cbe358..6493ca3 100644
+--- a/pair_symmetrix/pair_symmetrix_mace_kokkos.cpp
++++ b/pair_symmetrix/pair_symmetrix_mace_kokkos.cpp
+@@ -64,6 +64,7 @@ PairSymmetrixMACEKokkos<DeviceType, Precision>::PairSymmetrixMACEKokkos(LAMMPS *
+   jit_device_artifact.clear();
+   jit_m0_device_artifact.clear();
+   jit_r0_device_artifact.clear();
++  paper_speed_m1.clear();
+   jit_m0_device_schedule = "chunk32";
+   jit_m0_device_schedule_set = false;
+   jit_device_blocks_per_compute_unit = 8;
+@@ -110,6 +111,32 @@ void PairSymmetrixMACEKokkos<DeviceType, Precision>::compute(int eflag, int vfla
+   } else if (mode == "no_mpi_message_passing") {
+     compute_no_mpi_message_passing(eflag, vflag);
+   }
++  if (execution_pair_evaluation_count == 1.0 && !paper_speed_m1.empty()) {
++    const auto& plan = mace->execution_plan_report().selected_id;
++    const bool selected = plan == "mh0-direct-speed" &&
++      mace->harmonic_storage_policy_name() == "y-only-direct-v1" &&
++      mace->r0_loader_implementation_name() == "device_module" &&
++      mace->r0_implementation_name() == "generated" &&
++      (jit_m0_device_artifact.empty() || mace->m0_implementation_name() == "device_module");
++    const bool launched = mace->standard_r0_module_launch_count >= 2 &&
++      mace->factorized_jit_forward_launch_count && mace->factorized_jit_reverse_launch_count &&
++      mace->generated_m1_module_forward_launch_count && mace->generated_m1_module_reverse_launch_count &&
++      (jit_m0_device_artifact.empty() ||
++       (mace->standard_m0_module_forward_launch_count && mace->standard_m0_module_reverse_launch_count));
++    utils::logmesg(lmp,
++      "MLIP_PAPER_SPEED plan={} harmonic={} R0={} R0loader={} R0launch={} R1f={} R1r={} "
++      "M1f={} M1r={} M0={} M0f={} M0r={}\n"
++      "MLIP_PAPER_MODULES R0={} R1={} M1={} M0={}\n",
++      plan, mace->harmonic_storage_policy_name(), mace->r0_implementation_name(),
++      mace->r0_loader_implementation_name(), mace->standard_r0_module_launch_count,
++      mace->factorized_jit_forward_launch_count, mace->factorized_jit_reverse_launch_count,
++      mace->generated_m1_module_forward_launch_count, mace->generated_m1_module_reverse_launch_count,
++      mace->m0_implementation_name(), mace->standard_m0_module_forward_launch_count,
++      mace->standard_m0_module_reverse_launch_count, jit_r0_device_artifact, jit_device_artifact,
++      paper_speed_m1, jit_m0_device_artifact.empty() ? "(automatic)" : jit_m0_device_artifact);
++    if (!selected || !launched)
++      error->all(FLERR, "Requested paper speed profile did not execute its required modules");
++  }
+   if (eflag || vflag) atomKK->modified(execution_space,datamask_modify);
+   else atomKK->modified(execution_space,F_MASK);
+   if (time_pair) {
+@@ -200,6 +227,7 @@ void PairSymmetrixMACEKokkos<DeviceType, Precision>::settings(int narg, char **a
+   jit_device_artifact.clear();
+   jit_m0_device_artifact.clear();
+   jit_r0_device_artifact.clear();
++  paper_speed_m1.clear();
+   jit_m0_device_schedule = "chunk32";
+   jit_m0_device_schedule_set = false;
+   jit_device_blocks_per_compute_unit = 8;
+@@ -321,6 +349,10 @@ void PairSymmetrixMACEKokkos<DeviceType, Precision>::settings(int narg, char **a
+       if (i+1 >= narg)
+         error->all(FLERR, "pair_style symmetrix/mace/kk jit_device_artifact requires a path");
+       jit_device_artifact = arg[++i];
++    } else if (token == "paper_speed_m1") {
++      if (i+1 >= narg || !paper_speed_m1.empty())
++        error->all(FLERR, "paper_speed_m1 requires one M1 module path");
++      paper_speed_m1 = arg[++i];
+     } else if (token == "jit_m0_device_artifact") {
+       if (i+1 >= narg)
+         error->all(FLERR, "pair_style symmetrix/mace/kk jit_m0_device_artifact requires a path");
+@@ -440,7 +472,19 @@ void PairSymmetrixMACEKokkos<DeviceType, Precision>::settings(int narg, char **a
+       FLERR,
+       "pair_style symmetrix/mace/kk M0/R0 device artifacts require "
+       "jit_device_artifact");
+-  if (has_operator_artifact && execution_profile != "capacity")
++  if (!paper_speed_m1.empty()) {
++    if (!std::is_same_v<Precision,double> || !std::is_same_v<DeviceType,LMPDeviceType> ||
++        mode != "no_domain_decomposition" || comm->nprocs != 1 || streamed_edges != "direct" ||
++        execution_profile != "speed" || !debug_execution_plan.empty() || allow_fixed_workspace ||
++        jit_device_artifact.empty() || jit_r0_device_artifact.empty() ||
++        jit_device_blocks_per_compute_unit != 8 || jit_r0_device_blocks_per_compute_unit != 4 ||
++        jit_r0_device_schedule != "receiver-edge16" ||
++        (!jit_m0_device_artifact.empty() &&
++         (jit_m0_device_schedule != "chunk32" || jit_m0_device_blocks_per_compute_unit != 2)))
++      error->all(FLERR, "paper_speed_m1 requires single-rank FP64 device direct/speed, R1 at 8, "
++                        "receiver-edge16 R0 at 4 and, if supplied, chunk32 M0 at 2 blocks/SM");
++  }
++  if (has_operator_artifact && execution_profile != "capacity" && paper_speed_m1.empty())
+     error->all(
+       FLERR,
+       "pair_style symmetrix/mace/kk M0/R0 device artifacts require profile capacity");
+@@ -484,7 +528,7 @@ void PairSymmetrixMACEKokkos<DeviceType, Precision>::settings(int narg, char **a
+          std::to_string(debug_single_layer_workspace_receivers),
+          std::to_string(debug_dual_layer_workspace_receivers), prediction_head,
+          jit_host_artifact, jit_device_artifact, jit_m0_device_artifact,
+-         jit_r0_device_artifact, jit_m0_device_schedule,
++         jit_r0_device_artifact, jit_m0_device_schedule, paper_speed_m1,
+          std::to_string(jit_device_blocks_per_compute_unit),
+          std::string(jit_device_blocks_per_compute_unit_set ? "1" : "0"),
+          std::to_string(jit_m0_device_blocks_per_compute_unit),
+@@ -674,6 +718,12 @@ void PairSymmetrixMACEKokkos<DeviceType, Precision>::coeff(int narg, char **arg)
+       "pair_style symmetrix/mace/kk JIT artifacts require streamed_edges direct");
+   }
+   try {
++    if (!paper_speed_m1.empty()) {
++      mace->load_m1_device_module(paper_speed_m1, "chunk32", 2);
++      mace->set_kernel_launch_policy("static");
++      mace->harmonic_storage_policy_pinned = true;
++      mace->set_harmonic_storage_policy("y-only-direct-v1");
++    }
+     mace->set_execution_plan_request(
+       mace->streamed_edges_mode(), execution_profile, debug_execution_plan);
+     mace->resolve_execution_plan();
+diff --git a/pair_symmetrix/pair_symmetrix_mace_kokkos.h b/pair_symmetrix/pair_symmetrix_mace_kokkos.h
+index 6b8c27a..77808ca 100644
+--- a/pair_symmetrix/pair_symmetrix_mace_kokkos.h
++++ b/pair_symmetrix/pair_symmetrix_mace_kokkos.h
+@@ -84,6 +84,7 @@ class PairSymmetrixMACEKokkos : public Pair, public KokkosBase {
+   std::string jit_device_artifact;
+   std::string jit_m0_device_artifact;
+   std::string jit_r0_device_artifact;
++  std::string paper_speed_m1;
+   std::string jit_m0_device_schedule = "chunk32";
+   bool jit_m0_device_schedule_set = false;
+   bool jit_device_blocks_per_compute_unit_set = false;

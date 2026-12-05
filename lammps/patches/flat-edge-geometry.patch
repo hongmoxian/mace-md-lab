@@ -1,0 +1,181 @@
+--- a/pair_symmetrix/pair_symmetrix_mace_kokkos.h
++++ b/pair_symmetrix/pair_symmetrix_mace_kokkos.h
+@@ -123,6 +123,20 @@
+   Kokkos::View<double*> electric_field;
+   Kokkos::View<Precision***,Kokkos::LayoutRight> H1, H1_adj;
+ 
++  // Optional single-rank experiment: flatten the stock LAMMPS neighbor rows.
++  // Ghost indices identify periodic images; replacing them with owned neighbor
++  // indices would silently collapse distinct images in cells shorter than 2*rc.
++  bool mlip_flat_geometry = false;
++  Kokkos::View<int*[2]> mlip_flat_edge_atoms;
++  Kokkos::View<tagint*> mlip_flat_receiver_tags;
++  int mlip_flat_nlocal = -1;
++  int mlip_flat_nghost = -1;
++  bigint mlip_flat_neighbor_step = -1;
++  std::array<double,3> mlip_flat_box_lengths{};
++  const void *mlip_flat_neighbor_rows = nullptr;
++  const void *mlip_flat_receiver_list = nullptr;
++  double mlip_flat_builds = 0;
++  double mlip_flat_refreshes = 0;
+   // neighbor list variables
+   Kokkos::View<int*> node_indices;
+   Kokkos::View<int*> node_of_atom;
+--- a/pair_symmetrix/pair_symmetrix_mace_kokkos.cpp
++++ b/pair_symmetrix/pair_symmetrix_mace_kokkos.cpp
+@@ -37,6 +37,7 @@
+ #include <algorithm>
+ #include <array>
+ #include <cstring>
++#include <cstdlib>
+ #include <limits>
+ #include <sstream>
+ #include <stdexcept>
+@@ -51,6 +52,11 @@
+ PairSymmetrixMACEKokkos<DeviceType, Precision>::PairSymmetrixMACEKokkos(LAMMPS *lmp)
+   : Pair(lmp)
+ {
++  if (const char *flag = std::getenv("MLIP_LMP_FLAT_EDGE_REFRESH")) {
++    if (std::strcmp(flag, "0") != 0 && std::strcmp(flag, "1") != 0)
++      error->all(FLERR, "MLIP_LMP_FLAT_EDGE_REFRESH must be 0 or 1");
++    mlip_flat_geometry = std::strcmp(flag, "1") == 0;
++  }
+   single_enable = 0;
+   restartinfo = 0;
+   one_coeff = 1;
+@@ -86,6 +92,9 @@
+ template<class DeviceType, typename Precision>
+ PairSymmetrixMACEKokkos<DeviceType, Precision>::~PairSymmetrixMACEKokkos()
+ {
++  if (mlip_flat_geometry && comm->me == 0 && mlip_flat_builds)
++    utils::logmesg(lmp, "MLIP flat-edge geometry total: {} builds, {} coordinate refreshes\n",
++                   static_cast<long long>(mlip_flat_builds), static_cast<long long>(mlip_flat_refreshes));
+   if (allocated) {
+     memory->destroy(setflag);
+     memory->destroy(cutsq);
+@@ -99,6 +108,8 @@
+ template<class DeviceType, typename Precision>
+ void PairSymmetrixMACEKokkos<DeviceType, Precision>::compute(int eflag, int vflag)
+ {
++  if (mlip_flat_geometry && (comm->nprocs != 1 || mode != "no_domain_decomposition"))
++    error->all(FLERR, "MLIP flat-edge geometry supports one rank and no_domain_decomposition");
+   const bool time_pair = execution_timing_enabled != 0.0;
+   if (time_pair) Kokkos::fence("Symmetrix timing pair begin");
+   const double pair_start = time_pair ? platform::walltime() : 0.0;
+@@ -146,6 +157,10 @@
+     return static_cast<void *>(&execution_geometry_refresh_count);
+   if (std::strcmp(name,"symmetrix_geometry_only_update_count") == 0)
+     return static_cast<void *>(&execution_geometry_only_update_count);
++  if (std::strcmp(name,"mlip_flat_edge_build_count") == 0)
++    return static_cast<void *>(&mlip_flat_builds);
++  if (std::strcmp(name,"mlip_flat_edge_refresh_count") == 0)
++    return static_cast<void *>(&mlip_flat_refreshes);
+   if (std::strcmp(name,"symmetrix_h1_allocation_count") == 0)
+     return static_cast<void *>(&execution_h1_allocation_count);
+   if (std::strcmp(name,"symmetrix_mpi_staged_packet_d2h_bytes") == 0)
+@@ -1168,6 +1183,17 @@
+   auto k_map_array = atomKK->k_map_array;
+   auto k_map_hash = atomKK->k_map_hash;
+ 
++  if (mlip_flat_geometry &&
++      (!stable_execution || domain->dimension != 3 || domain->triclinic ||
++       !domain->xperiodic || !domain->yperiodic || !domain->zperiodic ||
++       execution_space != Device || !std::is_same_v<Precision, double>))
++    error->all(FLERR, "MLIP flat-edge geometry requires 3D orthogonal fully periodic device FP64 direct evaluation");
++  if (mlip_flat_geometry) {
++    const std::array<double,3> lengths = {domain->xprd, domain->yprd, domain->zprd};
++    if (mlip_flat_builds && mlip_flat_box_lengths != lengths)
++      error->all(FLERR, "MLIP flat-edge geometry control requires a fixed cell");
++    mlip_flat_box_lengths = lengths;
++  }
+   // node_indices, node_types, and num_neigh
+   const int num_nodes = k_list->inum;
+   bool rebuild_topology = !stable_execution || execution_graph_generation == 0
+@@ -1175,6 +1201,15 @@
+   if (node_indices.size() < num_nodes) Kokkos::realloc(node_indices, num_nodes);
+   if (node_types.size() < num_nodes) Kokkos::realloc(node_types, num_nodes);
+   if (num_neigh.size() < num_nodes) Kokkos::realloc(num_neigh, num_nodes);
++  if (mlip_flat_geometry) {
++    rebuild_topology = rebuild_topology || mlip_flat_nlocal != atom->nlocal ||
++      mlip_flat_nghost != atom->nghost || mlip_flat_neighbor_step != neighbor->lastcall ||
++      mlip_flat_neighbor_rows != d_neighbors.data() || mlip_flat_receiver_list != d_ilist.data();
++    if (mlip_flat_receiver_tags.extent(0) < static_cast<std::size_t>(num_nodes))
++      Kokkos::realloc(mlip_flat_receiver_tags, num_nodes);
++  }
++  const bool use_flat = mlip_flat_geometry;
++  const auto flat_receiver_tags = mlip_flat_receiver_tags;
+   if (node_of_atom.size() < static_cast<std::size_t>(atom->nlocal))
+     Kokkos::realloc(node_of_atom, atom->nlocal);
+   auto node_indices = Kokkos::subview(this->node_indices, Kokkos::make_pair(0,num_nodes));
+@@ -1195,7 +1230,9 @@
+     Kokkos::parallel_reduce("PairSymmetrixMACEKokkos::count_changed_node_types",
+       num_nodes,
+       KOKKOS_LAMBDA (const int ii, int& count) {
+-        if (node_types(ii) != mace_types(type(d_ilist(ii))-1)) count += 1;
++        const int i = d_ilist(ii);
++        if (node_types(ii) != mace_types(type(i)-1) ||
++            (use_flat && (node_indices(ii) != i || flat_receiver_tags(ii) != tag(i)))) count += 1;
+       }, changed_node_types);
+     rebuild_topology = changed_node_types != 0;
+   }
+@@ -1219,6 +1256,7 @@
+         const int i = d_ilist(ii);
+         node_indices(ii) = i;
+         node_of_atom(i) = ii;
++        if (use_flat) flat_receiver_tags(ii) = tag(i);
+         node_types(ii) = mace_types(type(i)-1);
+         const double x_i = x(i,0);
+         const double y_i = x(i,1);
+@@ -1268,6 +1306,24 @@
+   const char* edge_kernel_label = rebuild_topology
+     ? "PairSymmetrixMACEKokkos::set_edge_topology_geometry"
+     : "PairSymmetrixMACEKokkos::update_edge_geometry";
++  if (use_flat && !rebuild_topology) {
++    const auto atoms_for_edge = mlip_flat_edge_atoms;
++    Kokkos::parallel_for("MLIP::refresh_flat_edge_geometry", num_edges,
++      KOKKOS_LAMBDA (const int edge) {
++        const int i = atoms_for_edge(edge,0), j = atoms_for_edge(edge,1);
++        const double dx = x(j,0) - x(i,0);
++        const double dy = x(j,1) - x(i,1);
++        const double dz = x(j,2) - x(i,2);
++        const double distance = std::sqrt(dx*dx + dy*dy + dz*dz);
++        const double scale = distance >= r_cut ? r_cut/distance : 1.0;
++        const std::size_t base = 3*static_cast<std::size_t>(edge);
++        xyz(base) = scale*dx;
++        xyz(base+1) = scale*dy;
++        xyz(base+2) = scale*dz;
++        r(edge) = scale*distance;
++      });
++    ++mlip_flat_refreshes;
++  } else {
+   Kokkos::parallel_for(edge_kernel_label,
+     num_nodes,
+     KOKKOS_LAMBDA (const int ii) {
+@@ -1301,6 +1357,27 @@
+         }
+       }
+   });
++  }
++  if (use_flat && rebuild_topology) {
++    if (mlip_flat_edge_atoms.extent(0) < static_cast<std::size_t>(num_edges))
++      Kokkos::realloc(mlip_flat_edge_atoms, num_edges);
++    const auto atoms_for_edge = mlip_flat_edge_atoms;
++    Kokkos::parallel_for("MLIP::cache_lammps_edge_indices", num_nodes,
++      KOKKOS_LAMBDA (const int row) {
++        const int i = d_ilist(row);
++        const int start = first_neigh(row);
++        for (int jj = 0; jj < d_numneigh(i); ++jj) {
++          atoms_for_edge(start+jj,0) = i;
++          atoms_for_edge(start+jj,1) = d_neighbors(i,jj) & NEIGHMASK;
++        }
++      });
++    mlip_flat_nlocal = atom->nlocal;
++    mlip_flat_nghost = atom->nghost;
++    mlip_flat_neighbor_step = neighbor->lastcall;
++    mlip_flat_neighbor_rows = d_neighbors.data();
++    mlip_flat_receiver_list = d_ilist.data();
++    ++mlip_flat_builds;
++  }
+   if (stable_execution)
+     execution_geometry_refresh_count += 1.0;
+   if (stable_execution && !rebuild_topology)

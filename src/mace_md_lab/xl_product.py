@@ -126,7 +126,7 @@ def factored_r0_source(source):
     return source[:start] + body + source[end:]
 
 
-def build(compact, directory, stage="m1"):
+def build(compact, directory, stage="m1", *, arch=70, upstream_only=False):
     from symmetrix.mace_jit_operator_codegen import (
         render_jit_m0_device_module, render_jit_m1_device_module, render_jit_r0_device_module,
     )
@@ -138,23 +138,27 @@ def build(compact, directory, stage="m1"):
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     if stage == "m0":
-        standard, metadata = render_jit_m0_device_module(contract, precision="float64", target="sm_70")
+        standard, metadata = render_jit_m0_device_module(contract, precision="float64", target=f"sm_{arch}")
         variants = [("upstream", standard)]
     elif stage == "m1":
-        standard, metadata = render_jit_m1_device_module(contract, precision="float64", target="sm_70")
-        variants = [("upstream", standard), ("horner", horner_source(contract, metadata))]
+        standard, metadata = render_jit_m1_device_module(contract, precision="float64", target=f"sm_{arch}")
+        variants = [("upstream", standard)]
+        if not upstream_only:
+            variants.append(("horner", horner_source(contract, metadata)))
     else:
         standard, metadata = render_jit_r0_device_module(
-            contract, precision="float64", target="sm_70", schedule="receiver-edge16"
+            contract, precision="float64", target=f"sm_{arch}", schedule="receiver-edge16"
         )
-        variants = [("upstream", standard), ("factored", factored_r0_source(standard))]
+        variants = [("upstream", standard)]
+        if not upstream_only:
+            variants.append(("factored", factored_r0_source(standard)))
     # XL derives this ABI identifier from the scalar contract, precision,
     # target and launch schedule. The content hashes distinguish binaries.
     for name, source in variants:
         code = directory / f"{stage}-{name}.cu"
         code.write_text(source)
         binary = code.with_suffix(".cubin")
-        subprocess.run(["nvcc", "-std=c++17", "-arch=sm_70", "-cubin", "-O3",
+        subprocess.run(["nvcc", "-std=c++17", f"-arch=sm_{arch}", "-cubin", "-O3",
                         str(code), "-o", str(binary)], check=True, timeout=90)
         details = {"source_sha256": hashlib.sha256(source.encode()).hexdigest(),
                    "cubin_sha256": hashlib.sha256(binary.read_bytes()).hexdigest(),
